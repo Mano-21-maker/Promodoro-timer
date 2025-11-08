@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Focus Timer</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom font and layout */
+        body {
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 4px;
+            /* Simple fixed background color */
+            background-color: #f3f4f6; /* Very light gray */
+        }
+        .timer-display {
+            font-size: 5rem;
+            line-height: 1;
+            font-weight: 700;
+            letter-spacing: -0.05em;
+            /* No need for heavy text-shadow on light background, but keep a subtle one */
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.1); 
+        }
+        .control-button {
+            transition: all 0.2s ease;
+        }
+        .control-button:hover {
+            opacity: 0.9;
+            transform: scale(1.05);
+        }
+        /* Main container is solid white now */
+        .main-container {
+            background-color: white; 
+        }
+        /* Mobile adjustment for timer size */
+        @media (max-width: 640px) {
+            .timer-display {
+                font-size: 3.5rem;
+            }
+        }
+    </style>
+</head>
+<body class="text-gray-800"> <!-- Base text color set for contrast on light background -->
+
+    <!-- Main Application Container -->
+    <div class="main-container w-full max-w-xl shadow-2xl rounded-2xl p-6 md:p-10 transform transition duration-500 hover:shadow-xl text-gray-800">
+
+        <!-- Header and Mode Selector -->
+        <header class="text-center mb-8">
+            <h1 class="text-3xl font-extrabold text-gray-800 mb-2">Focus Flow Timer</h1>
+            <div class="flex justify-center space-x-4">
+                <button id="focusMode" class="mode-btn text-lg font-semibold px-4 py-2 rounded-xl bg-indigo-500 text-white shadow-md transition duration-200" data-mode="focus" data-duration="25">
+                    Focus (25 min)
+                </button>
+                <button id="breakMode" class="mode-btn text-lg font-semibold px-4 py-2 rounded-xl text-gray-600 hover:bg-gray-100 transition duration-200" data-mode="break" data-duration="5">
+                    Break (5 min)
+                </button>
+            </div>
+        </header>
+
+        <!-- Timer Display -->
+        <div class="text-center mb-10">
+            <p id="timer" class="timer-display text-gray-800 select-none">
+                25:00
+            </p>
+            <p id="timerStatus" class="text-xl font-medium text-indigo-600 mt-2">Ready to Study</p>
+        </div>
+
+        <!-- Timer Controls (Start/Pause/Reset) -->
+        <div class="flex justify-center space-x-6 mb-8">
+            <button id="startButton" class="control-button bg-green-500 text-white font-bold py-3 px-8 rounded-full shadow-lg shadow-green-300">
+                START
+            </button>
+            <button id="pauseButton" class="control-button bg-yellow-500 text-white font-bold py-3 px-8 rounded-full shadow-lg shadow-yellow-300 hidden">
+                PAUSE
+            </button>
+            <button id="resetButton" class="control-button bg-red-500 text-white font-bold py-3 px-8 rounded-full shadow-lg shadow-red-300">
+                RESET
+            </button>
+        </div>
+
+        <!-- Customization and Settings -->
+        <div class="border-t pt-6 mt-6">
+            <h2 class="text-xl font-bold text-gray-700 mb-4 text-center">Customize</h2>
+
+            <!-- Duration Settings -->
+            <div class="flex flex-col sm:flex-row justify-between space-y-4 sm:space-y-0 sm:space-x-4 mb-6 p-4 bg-indigo-50 rounded-lg">
+                <div class="flex-1">
+                    <label for="focusDuration" class="block text-sm font-medium text-gray-700 mb-1">Study Time (min)</label>
+                    <input type="number" id="focusDuration" value="25" min="1" class="w-full border-gray-300 rounded-lg p-2 focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+                <div class="flex-1">
+                    <label for="breakDuration" class="block text-sm font-medium text-gray-700 mb-1">Break Time (min)</label>
+                    <input type="number" id="breakDuration" value="5" min="1" class="w-full border-gray-300 rounded-lg p-2 focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+            </div>
+            
+            <!-- Removed Background Image Generator UI -->
+
+        </div>
+
+    </div>
+
+    <script>
+        const timerDisplay = document.getElementById('timer');
+        const timerStatus = document.getElementById('timerStatus');
+        const startButton = document.getElementById('startButton');
+        const pauseButton = document.getElementById('pauseButton');
+        const resetButton = document.getElementById('resetButton');
+        const modeButtons = document.querySelectorAll('.mode-btn');
+        const focusDurationInput = document.getElementById('focusDuration');
+        const breakDurationInput = document.getElementById('breakDuration');
+        
+        // Removed image-related variables
+
+        let intervalId = null;
+        let totalSeconds = 0;
+        let isRunning = false;
+        let currentMode = 'focus'; // 'focus' or 'break'
+        // const apiKey = ""; // API Key is no longer needed
+
+        // --- Core Timer Functions ---
+
+        function formatTime(seconds) {
+            const minutes = Math.floor(seconds / 60);
+            const remainingSeconds = seconds % 60;
+            return `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`;
+        }
+
+        function setTimerDuration(mode) {
+            currentMode = mode;
+            const durationInput = mode === 'focus' ? focusDurationInput : breakDurationInput;
+            const duration = parseInt(durationInput.value, 10);
+            
+            if (isNaN(duration) || duration <= 0) {
+                totalSeconds = mode === 'focus' ? 25 * 60 : 5 * 60;
+            } else {
+                totalSeconds = duration * 60;
+            }
+            
+            timerDisplay.textContent = formatTime(totalSeconds);
+            timerStatus.textContent = mode === 'focus' ? 'Ready to Study' : 'Ready for a Break';
+            
+            // Highlight the active mode button
+            modeButtons.forEach(btn => {
+                btn.classList.remove('bg-indigo-500', 'text-white');
+                btn.classList.add('text-gray-600', 'hover:bg-gray-100');
+                if (btn.dataset.mode === mode) {
+                    btn.classList.add('bg-indigo-500', 'text-white');
+                    btn.classList.remove('text-gray-600', 'hover:bg-gray-100');
+                }
+            });
+        }
+
+        function updateTimer() {
+            if (totalSeconds <= 0) {
+                // Timer finished!
+                clearInterval(intervalId);
+                isRunning = false;
+                
+                // Show Start/Reset and hide Pause
+                startButton.classList.remove('hidden');
+                pauseButton.classList.add('hidden');
+
+                // Auto-switch mode
+                const nextMode = currentMode === 'focus' ? 'break' : 'focus';
+                setTimerDuration(nextMode);
+                
+                // Show a simple pop-up message 
+                timerStatus.textContent = `${currentMode === 'focus' ? 'Study Time' : 'Break Time'} FINISHED!`;
+                timerStatus.classList.add('text-red-500');
+                
+                setTimeout(() => {
+                    timerStatus.classList.remove('text-red-500');
+                    timerStatus.textContent = `Time to start your ${nextMode} session!`;
+                }, 1000);
+
+                return;
+            }
+
+            totalSeconds--;
+            timerDisplay.textContent = formatTime(totalSeconds);
+            timerStatus.textContent = currentMode === 'focus' ? 'FOCUSING...' : 'BREAKING...';
+        }
+
+        // --- Control Handlers ---
+
+        function startTimer() {
+            if (isRunning) return;
+            isRunning = true;
+            intervalId = setInterval(updateTimer, 1000);
+            startButton.classList.add('hidden');
+            pauseButton.classList.remove('hidden');
+        }
+
+        function pauseTimer() {
+            if (!isRunning) return;
+            clearInterval(intervalId);
+            isRunning = false;
+            timerStatus.textContent = `PAUSED. ${currentMode === 'focus' ? 'Ready to resume study' : 'Ready to resume break'}.`;
+            startButton.classList.remove('hidden');
+            pauseButton.classList.add('hidden');
+        }
+
+        function resetTimer() {
+            clearInterval(intervalId);
+            isRunning = false;
+            setTimerDuration(currentMode); // Reset to the current mode's initial duration
+            startButton.classList.remove('hidden');
+            pauseButton.classList.add('hidden');
+        }
+
+        // --- Event Listeners ---
+
+        startButton.addEventListener('click', startTimer);
+        pauseButton.addEventListener('click', pauseTimer);
+        resetButton.addEventListener('click', resetTimer);
+
+        modeButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!isRunning) {
+                    setTimerDuration(btn.dataset.mode);
+                } else {
+                    timerStatus.textContent = 'Please PAUSE or RESET before changing mode!';
+                }
+            });
+        });
+
+        // Update duration on input change (resets the timer when duration is adjusted)
+        focusDurationInput.addEventListener('change', () => { resetTimer(); setTimerDuration('focus'); });
+        breakDurationInput.addEventListener('change', () => { resetTimer(); setTimerDuration('break'); });
+        
+        // Removed image generation button handler
+
+        // --- Initialization ---
+
+        window.onload = function() {
+            // Set initial timer duration (Focus Mode)
+            setTimerDuration('focus');
+            // Removed image generation call
+        }
+
+    </script>
+</body>
+</html>
